@@ -255,6 +255,7 @@
   }
   .btn-call { background: var(--ink); color: #fff; }
   .btn-wa { background: #25d366; color: #fff; }
+  .btn-claim { background: var(--bg); color: var(--accent); border: 1.5px solid var(--border); flex: 1; min-height: 38px; font-weight: 700; }
   .btn-share { background: var(--bg); color: var(--ink); border: 1.5px solid var(--border); flex: 0 0 38px; }
   .btn-call:hover, .btn-wa:hover { opacity: 0.85; transform: translateY(-1px); }
 
@@ -1199,10 +1200,21 @@ function generateCardHtml(r, index) {
     ${starsHtml ? `<div class="biz-stars">${starsHtml} ${stars}/5</div>` : ''}
     <div class="biz-actions">
       <button class="btn-share" onclick="window.shareBiz('${name.replace(/'/g,"\\'")}','${tel}')" title="Compartir">⬆️</button>
+      ${r.owner_profile_id ? '' : `<button class="btn-claim" onclick="window.claimBiz('${r.id}')">Es mi negocio</button>`}
     </div>
     ${nProducts ? `<button class="btn-products ${bizCartInfo(r.id).n ? 'has-cart' : ''}" data-biz="${r.id}" data-np="${nProducts}" onclick="window.openProducts('${r.id}')">${bizBtnLabel(r.id, nProducts)}</button>` : ''}
   </div>`;
 }
+
+window.claimBiz = async function(id) {
+  if (!currentProfile) return openAuthModal();
+  const b = allData.find(x => x.id === id); if (!b) return;
+  const note = prompt('¿Es tu negocio "' + b.nombre + '"? Escribe tu nombre y un teléfono para confirmarlo:');
+  if (!note || !note.trim()) return;
+  const { data, error } = await supabase.rpc('request_business_claim', { p_business_id: id, p_note: note.trim() });
+  if (error) return alert('No se pudo enviar la solicitud. Intenta de nuevo.');
+  alert(data === 'enviado' ? 'Solicitud enviada. Revisaremos y te avisaremos cuando el negocio sea tuyo.' : 'Este negocio ya tiene dueño.');
+};
 
 window.shareBiz = function(name, tel) {
   const text = `Mira ${name} en Conecta Marsella`;
