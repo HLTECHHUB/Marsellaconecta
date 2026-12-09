@@ -10,6 +10,7 @@
   :root { --bg:#faf7f2; --surface:#fff; --ink:#2d2622; --ink-muted:#6b6560; --accent:#c65d3b; --accent2:#1b6b4a; --border:#e8e2db; }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body { font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--ink); min-height: 100vh; }
+.mode{display:inline-flex;background:#efe9e2;border-radius:12px;padding:3px;gap:2px}.mode a{padding:9px 12px;min-height:40px;border-radius:10px;font-weight:700;font-size:.82rem;text-decoration:none;color:#6b6560;display:inline-flex;align-items:center}.mode a.on{background:#fff;color:#c65d3b;box-shadow:0 1px 3px rgba(0,0,0,.12)}
   nav { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; }
   .logo { font-weight: 800; text-decoration: none; color: var(--ink); } .logo span { color: var(--accent); }
   .shell { max-width: 640px; margin: 0 auto; padding: 18px 16px 60px; }
@@ -46,7 +47,7 @@
 </div>
 
 <div id="app" style="display:none">
-  <nav><a class="logo" href="../index.html">Conecta<span>Marsella</span></a><button class="btn btn-ghost" style="padding:8px 14px" onclick="doLogout()">Salir</button></nav>
+  <nav><a class="logo" href="../index.html">Conecta<span>Marsella</span></a><div class="mode" role="group" aria-label="Cambiar de modo"><a href="mis-pedidos.html">👤 Vecino</a><a class="on" href="pedidos.html" aria-current="page">🏪 Negocio</a></div><button class="btn btn-ghost" style="padding:8px 14px" onclick="doLogout()">Salir</button></nav>
   <div class="shell">
     <h1>📦 Pedidos de tus clientes</h1>
     <div class="sub" id="who">Cargando…</div>
