@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Conectar con Conecta Marsella</title>
+<style>
+body{margin:0;background:#faf7f2;color:#2d2622;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}
+main{background:#fff;border:1px solid #e8e2db;border-radius:18px;padding:26px;max-width:420px;width:100%;box-shadow:0 8px 28px rgba(45,38,34,.08)}
+h1{font-size:1.3rem;margin:0 0 6px}p{line-height:1.5;margin:8px 0;color:#4a443f}
+label{display:block;font-weight:700;font-size:.85rem;margin:14px 0 6px}
+input{width:100%;box-sizing:border-box;border:1.5px solid #d8d0c7;border-radius:12px;padding:12px;font:inherit;font-size:16px}
+button{min-height:48px;border-radius:12px;border:0;font:inherit;font-weight:700;cursor:pointer;padding:0 18px}
+.go{background:#c65d3b;color:#fff;width:100%;margin-top:16px}.no{background:#efe9e2;color:#2d2622;width:100%;margin-top:8px}
+.link{background:none;color:#a84a2f;min-height:44px;width:100%;margin-top:4px}
+.err{color:#b3261e;font-weight:600;margin-top:10px}.box{background:#f5f0ea;border-radius:12px;padding:12px;margin:12px 0;font-size:.92rem}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Conecta Marsella</h1>
+  <div id="msg"><p>Cargando…</p></div>
+
+  <form id="login" hidden>
+    <p>Inicia sesión con tu cuenta de administrador para continuar.</p>
+    <div id="emailBox">
+      <label for="em">Correo</label><input id="em" type="email" autocomplete="username">
+      <label for="pw">Contraseña</label><input id="pw" type="password" autocomplete="current-password">
+      <button class="go" type="submit">Entrar</button>
+      <button class="link" type="button" id="toPhone">Entrar con mi número de teléfono</button>
+    </div>
+    <div id="phoneBox" hidden>
+      <label for="ph">Tu número (El Salvador, 8 dígitos)</label><input id="ph" type="tel" inputmode="numeric" maxlength="8" autocomplete="tel-national">
+      <div id="codeRow" hidden><label for="code">Código recibido por mensaje</label><input id="code" inputmode="numeric" maxlength="8" autocomplete="one-time-code"></div>
+      <button class="go" type="button" id="sendCode">Enviar código</button>
+      <button class="link" type="button" id="toEmail">Usar correo y contraseña</button>
+    </div>
+    <div class="err" id="lerr" role="alert"></div>
+  </form>
+
+  <div id="consent" hidden>
+    <p><b id="app">Una aplicación</b> quiere conectarse a tu cuenta de Conecta Marsella como administrador.</p>
+    <div class="box">Podrá revisar solicitudes de negocios, corregir fichas y responder chats <b>en tu nombre</b>. Puedes quitar el acceso cuando quieras.</div>
+    <button class="go" id="allow">Permitir</button>
+    <button class="no" id="deny">Cancelar</button>
+    <div class="err" id="cerr" role="alert"></div>
+  </div>
+</main>
+<script type="module">
+import { supabase } from '../../assets/js/supabase.js';
+const $ = (id) => document.getElementById(id);
+const authId = new URLSearchParams(location.search).get('authorization_id');
+const show = (id) => ['login', 'consent'].forEach((x) => { $(x).hidden = x !== id; });
+const say = (html) => { $('msg').innerHTML = html; };
+
+async function go() {
+  if (!authId) { say('<p>Este enlace no es válido. Vuelve a la aplicación e intenta conectar de nuevo.</p>'); return; }
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) { say(''); show('login'); return; }
+  const { data: isAdmin } = await supabase.rpc('is_admin');
+  if (isAdmin !== true) { say('<p>Esta cuenta no es de administrador. Cierra sesión e inicia con una cuenta de administrador.</p><button class="no" id="out">Cerrar sesión</button>'); $('out').onclick = async () => { await supabase.auth.signOut(); location.reload(); }; show(''); return; }
+  const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authId);
+  if (error || !data) { say('<p>No se pudo cargar la solicitud. Vuelve a la aplicación e intenta de nuevo.</p>'); show(''); return; }
+  if (data.redirect_url && !data.client) { location.href = data.redirect_url; return; }
+  $('app').textContent = (data.client && data.client.name) || 'Una aplicación';
+  say(''); show('consent');
+}
+$('allow').onclick = async () => {
+  $('allow').disabled = true;
+  const { data, error } = await supabase.auth.oauth.approveAuthorization(authId);
+  if (error || !data || !data.redirect_url) { $('cerr').textContent = 'No se pudo permitir el acceso. Intenta de nuevo.'; $('allow').disabled = false; return; }
+  location.href = data.redirect_url;
+};
+$('deny').onclick = async () => {
+  const { data } = await supabase.auth.oauth.denyAuthorization(authId);
+  if (data && data.redirect_url) location.href = data.redirect_url; else say('<p>Acceso cancelado. Puedes cerrar esta página.</p>');
+  show('');
+};
+$('login').addEventListener('submit', async (e) => {
+  e.preventDefault(); $('lerr').textContent = '';
+  const { error } = await supabase.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
+  if (error) { $('lerr').textContent = 'Correo o contraseña incorrectos.'; return; }
+  go();
+});
+$('toPhone').onclick = () => { $('emailBox').hidden = true; $('phoneBox').hidden = false; };
+$('toEmail').onclick = () => { $('emailBox').hidden = false; $('phoneBox').hidden = true; };
+let codeSent = false;
+$('sendCode').onclick = async () => {
+  $('lerr').textContent = '';
+  const phone = '+503' + $('ph').value.replace(/\D/g, '');
+  if (!codeSent) {
+    const { error } = await supabase.auth.signInWithOtp({ phone });
+    if (error) { $('lerr').textContent = 'No se pudo enviar el código. Revisa el número.'; return; }
+    codeSent = true; $('codeRow').hidden = false; $('sendCode').textContent = 'Verificar código'; return;
+  }
+  const { error } = await supabase.auth.verifyOtp({ phone, token: $('code').value.trim(), type: 'sms' });
+  if (error) { $('lerr').textContent = 'Código incorrecto.'; return; }
+  go();
+};
+go();
+</script>
+</body>
+</html>
