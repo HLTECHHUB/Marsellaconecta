@@ -255,8 +255,11 @@
   }
   .btn-call { background: var(--ink); color: #fff; }
   .btn-wa { background: #25d366; color: #fff; }
-  .btn-claim { background: var(--bg); color: var(--accent); border: 1.5px solid var(--border); flex: 1; min-height: 38px; font-weight: 700; }
-  .btn-share { background: var(--bg); color: var(--ink); border: 1.5px solid var(--border); flex: 0 0 38px; }
+  .btn-service { flex: 1; min-height: 44px; border-radius: 10px; border: none; background: var(--accent); color: #fff; font-family: 'DM Sans', sans-serif; font-size: 0.9rem; font-weight: 700; cursor: pointer; }
+  .btn-service:hover { opacity: 0.9; }
+  .btn-claim-link { display: block; width: 100%; background: none; border: none; border-top: 1px solid var(--border); min-height: 44px; font-family: 'DM Sans', sans-serif; font-size: 0.82rem; font-weight: 600; color: var(--ink-muted); cursor: pointer; }
+  .btn-claim-link:hover { color: var(--accent); }
+  .btn-share { background: var(--bg); color: var(--ink); border: 1.5px solid var(--border); flex: 0 0 44px; min-height: 44px; }
   .btn-call:hover, .btn-wa:hover { opacity: 0.85; transform: translateY(-1px); }
 
   /* COMMUNITY WALL CONVERSION MODAL LAYER */
@@ -1199,10 +1202,10 @@ function generateCardHtml(r, index) {
     ${(() => { const st = openStatus(r); return st ? `<div class="biz-open ${st.open ? 'is-open' : 'is-closed'}">${st.open ? '🟢' : '🔴'} ${st.label}</div>` : ''; })()}
     ${starsHtml ? `<div class="biz-stars">${starsHtml} ${stars}/5</div>` : ''}
     <div class="biz-actions">
-      <button class="btn-share" onclick="window.shareBiz('${name.replace(/'/g,"\\'")}','${tel}')" title="Compartir">⬆️</button>
-      ${r.owner_profile_id ? '' : `<button class="btn-claim" onclick="window.claimBiz('${r.id}')">Es mi negocio</button>`}
+      ${nProducts ? '' : `<button class="btn-service" onclick="window.requestService('${r.id}')">Solicitar servicio</button>`}
+      <button class="btn-share" onclick="window.shareBiz('${name.replace(/'/g,"\\'")}','${tel}')" title="Compartir" aria-label="Compartir">⬆️</button>
     </div>
-    ${nProducts ? '' : `<button class="btn-products" onclick="window.requestService('${r.id}')">Solicitar servicio</button>`}
+    ${r.owner_profile_id ? '' : `<button class="btn-claim-link" onclick="window.claimBiz('${r.id}')">¿Es tu negocio? Reclámalo</button>`}
     ${nProducts ? `<button class="btn-products ${bizCartInfo(r.id).n ? 'has-cart' : ''}" data-biz="${r.id}" data-np="${nProducts}" onclick="window.openProducts('${r.id}')">${bizBtnLabel(r.id, nProducts)}</button>` : ''}
   </div>`;
 }
