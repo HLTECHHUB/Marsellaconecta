@@ -44,6 +44,7 @@ nav.links a.cta{background:var(--accent);color:#fff;font-weight:700}
 .acts{display:flex;gap:8px}
 .acts button,.acts a{flex:1;min-height:44px;border-radius:12px;border:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;text-decoration:none}
 .b-claim{background:#eef2f9;color:var(--accent)}
+.b-svc{background:var(--accent);color:#fff}
 .empty{padding:40px 0;text-align:center;color:var(--muted)}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:5;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:6px 8px calc(8px + env(safe-area-inset-bottom))}
 .tabbar a{min-width:70px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);text-decoration:none}
@@ -110,7 +111,7 @@ const lookOf = (c) => LOOK[c] || ['#f1ebfd','#5b34a8'];
 let all = [], cat = 'Todos', signedIn = false;
 
 function tileHtml(b){ const [bg,fg]=lookOf(b.categoria); return b.imagen_url ? `<div class="tile"><img src="${esc(b.imagen_url)}" alt="" loading="lazy"></div>` : `<div class="tile" style="background:${bg};color:${fg}">${esc((b.nombre||'?').trim()[0]||'?').toUpperCase()}</div>`; }
-function actsHtml(b){ return b.owner_profile_id ? '' : `<div class="acts"><button class="b-claim" data-claim="${esc(b.id)}">Es mi negocio</button></div>`; }
+function actsHtml(b){ const svc = `<button class="b-svc" data-svc="${esc(b.id)}">Solicitar servicio</button>`; return `<div class="acts">${svc}${b.owner_profile_id ? '' : `<button class="b-claim" data-claim="${esc(b.id)}">Es mi negocio</button>`}</div>`; }
 
 function render(){
   const q = norm($('q').value.trim());
@@ -127,6 +128,19 @@ function openSheet(b){
   $('sheet').showModal();
 }
 function sheetMsg(title, body, extra=''){ $('sheetBody').innerHTML = `<h2 id="sh-name">${title}</h2><p>${body}</p>${extra}<button class="x" data-close>Cerrar</button>`; if(!$('sheet').open) $('sheet').showModal(); }
+function startService(b){
+  if(!signedIn){ sheetMsg('Entra para pedir un servicio', 'Crea tu cuenta o inicia sesión en el directorio y vuelve aquí.', '<a class="note" href="../" style="font-weight:700">Ir a iniciar sesión</a>'); return; }
+  $('sheetBody').innerHTML = `<h2 id="sh-name">Solicitar servicio</h2><p><strong>${esc(b.nombre)}</strong>. Cuéntanos qué necesitas. Responderán por el chat de tu pedido. No escribas números de teléfono ni enlaces.</p><label class="sr" for="snote">Qué necesitas</label><textarea id="snote" rows="3" maxlength="500" placeholder="Ej.: Necesito una revisión de mi aire acondicionado" style="width:100%;border:1.5px solid #d5dce8;border-radius:12px;padding:12px;font:inherit;font-size:16px"></textarea><div class="acts"><button class="b-svc" id="ssend">Enviar solicitud</button></div><button class="x" data-close>Cancelar</button>`;
+  if(!$('sheet').open) $('sheet').showModal();
+  $('ssend').onclick = async () => {
+    const msg = $('snote').value.trim(); if(!msg){ $('snote').focus(); return; }
+    $('ssend').disabled = true;
+    const { data, error } = await supabase.rpc('request_service', { p_business_id: b.id, p_message: msg });
+    if(error){ sheetMsg('No se pudo enviar', esc(error.message || 'Intenta de nuevo.')); return; }
+    supabase.functions.invoke('order-push',{body:{order_id:data,event:'new'}}).catch(()=>{});
+    sheetMsg('Solicitud enviada', 'Responderán por el chat de tu pedido.', '<a class="note" href="../pages/mis-pedidos.html" style="font-weight:700">Ver mis pedidos</a>');
+  };
+}
 function startClaim(b){
   if(!signedIn){ sheetMsg('Entra para reclamar tu negocio', 'Crea tu cuenta o inicia sesión en el directorio y vuelve aquí.', '<a class="note" href="../" style="font-weight:700">Ir a iniciar sesión</a>'); return; }
   $('sheetBody').innerHTML = `<h2 id="sh-name">¿Es tu negocio?</h2><p><strong>${esc(b.nombre)}</strong>. Cuéntanos cómo te contactamos para confirmar que eres el dueño. Revisamos cada solicitud.</p><label class="sr" for="cnote">Mensaje</label><textarea id="cnote" rows="3" maxlength="500" placeholder="Tu nombre y un teléfono para confirmar" style="width:100%;border:1.5px solid #d5dce8;border-radius:12px;padding:12px;font:inherit;font-size:16px"></textarea><div class="acts"><button class="b-claim" id="csend">Enviar solicitud</button></div><button class="x" data-close>Cancelar</button>`;
@@ -141,9 +155,10 @@ function startClaim(b){
   };
 }
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('[data-cat],[data-open],[data-claim],[data-close]'); if(!t) return;
+  const t = e.target.closest('[data-cat],[data-open],[data-claim],[data-svc],[data-close]'); if(!t) return;
   if(t.dataset.cat){ cat = t.dataset.cat; renderCats(); render(); }
   else if(t.dataset.open){ openSheet(all.find((b)=>b.id===t.dataset.open)); }
+  else if(t.dataset.svc){ startService(all.find((b)=>b.id===t.dataset.svc)); }
   else if(t.dataset.claim){ startClaim(all.find((b)=>b.id===t.dataset.claim)); }
   else if(t.dataset.close){ $('sheet').close(); }
 });

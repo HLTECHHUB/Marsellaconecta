@@ -126,7 +126,7 @@ window.togglePush = async () => {
 };
 
 function orderCard(o) {
-  const items = (o.items || []).map((i) => `• ${esc(i.name)} ×${esc(i.qty)} — ${money((i.price || 0) * i.qty)}`).join('<br>');
+  const items = (o.items || []).map((i) => i.service ? `• ${esc(i.name)} (abre el chat para ver el detalle)` : `• ${esc(i.name)} ×${esc(i.qty)} — ${money((i.price || 0) * i.qty)}`).join('<br>');
   const left = o.due_at ? Math.round((new Date(o.due_at).getTime() - Date.now()) / 60000) : null;
   const sla = o.status === 'pendiente' && left !== null ? (left >= 0 ? `<div class="sla ok">⏱️ Responde antes de las ${new Date(o.due_at).toLocaleTimeString('es-SV', { timeZone: 'America/El_Salvador', hour: '2-digit', minute: '2-digit' })} (quedan ${left} min)</div>` : `<div class="sla late">⚠️ Vencido hace ${-left} min. Responde lo antes posible.</div>`) : '';
   const note = o.status === 'modificado' ? `<div class="sla" style="color:#9a5b00">✏️ Esperando respuesta del vecino: “${esc(o.business_note || '')}”${o.proposed_items ? '<br>Nuevo pedido: ' + o.proposed_items.map((i) => esc(i.name) + ' ×' + esc(i.qty)).join(', ') + ' — ' + money(o.proposed_total) : ''}</div>` : '';
