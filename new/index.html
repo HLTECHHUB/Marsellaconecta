@@ -136,7 +136,7 @@ function startClaim(b){
     $('csend').disabled = true;
     const { data, error } = await supabase.rpc('request_business_claim', { p_business_id: b.id, p_note: note });
     if(error) sheetMsg('No se pudo enviar', 'Intenta de nuevo en un momento.');
-    else if(data==='enviado') sheetMsg('Solicitud enviada', 'Revisaremos tu solicitud y te avisaremos cuando el negocio sea tuyo.');
+    else if(data==='enviado'){ supabase.functions.invoke('claim-push',{body:{business_id:b.id}}).catch(()=>{}); sheetMsg('Solicitud enviada', 'Revisaremos tu solicitud y te avisaremos cuando el negocio sea tuyo.'); }
     else sheetMsg('No disponible', 'Este negocio ya tiene dueño.');
   };
 }
