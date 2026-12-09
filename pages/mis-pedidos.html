@@ -98,7 +98,7 @@ function card(o) {
     + (o.status === 'aceptado' ? `<button class="btn btn-done" onclick="receive('${o.id}')">✔ Ya recibí mi pedido</button>` : '');
   return `<div class="card" id="ord-${o.id}"><div class="row"><b>${o.order_number ? '<span style="color:var(--accent)">#' + o.order_number + '</span> · ' : ''}${bn}</b><span class="pill" style="background:${st[0]};color:${st[1]}">${st[2]}</span></div>
     <div class="muted">${fmt(o.created_at)}</div>
-    <div class="items">${(o.items || []).map((i) => esc(i.name) + ' ×' + i.qty).join(', ')} · <b>${money(o.total)}</b></div>
+    <div class="items">${(o.items || []).map((i) => i.service ? esc(i.name) : esc(i.name) + ' ×' + i.qty).join(', ')}${(o.items || []).some((i) => i.service) ? '' : ' · <b>' + money(o.total) + '</b>'}</div>
     ${extra}${o.status === 'modificado' ? '' : ''}${btns ? `<div class="actions">${btns}</div>` : ''}</div>`;
 }
 

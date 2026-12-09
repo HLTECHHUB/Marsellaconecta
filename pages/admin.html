@@ -196,6 +196,7 @@
   <div class="shell">
     <div class="tabs">
       <button class="tab-btn active" data-tab="negocios" onclick="switchTab('negocios')">🏪 Negocios</button>
+      <button class="tab-btn" data-tab="reclamos" onclick="switchTab('reclamos')">🙋 Reclamos <span id="claimBadge"></span></button>
       <button class="tab-btn" data-tab="vecinos" onclick="switchTab('vecinos')">👥 Vecinos</button>
       <button class="tab-btn" data-tab="promos" onclick="switchTab('promos')">🔥 Promociones</button>
       <button class="tab-btn" data-tab="productos" onclick="switchTab('productos')">🛍️ Productos</button>
@@ -220,6 +221,11 @@
     </div>
 
     <!-- ---------- VECINOS TAB ---------- -->
+    <div class="tab-panel" id="tab-reclamos">
+      <div class="panel-header"><div class="panel-title">Solicitudes para reclamar un negocio</div></div>
+      <div id="claimList"><div class="loading">Cargando...</div></div>
+    </div>
+
     <div class="tab-panel" id="tab-vecinos">
       <div class="panel-header">
         <div class="panel-title">Vecinos Registrados</div>
@@ -527,6 +533,7 @@ window.switchTab = function(tab) {
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
   document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'reclamos') loadClaims();
   if (tab === 'stats') loadStats();
   if (tab === 'productos') loadProductsAdmin();
   if (tab === 'notif') loadNotif();
@@ -535,8 +542,37 @@ window.switchTab = function(tab) {
 
 async function loadAll() {
   await Promise.all([loadBusinesses(), loadProfiles(), loadPromotions()]);
-  loadActivity();
+  loadActivity(); loadClaims();
 }
+
+// ================= RECLAMOS =================
+const escC = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadClaims() {
+  const el = document.getElementById('claimList');
+  const { data, error } = await supabase.from('business_claims').select('id,business_id,profile_id,note,status,created_at').eq('status', 'pendiente').order('created_at');
+  if (error) { el.innerHTML = '<div class="loading">No se pudo cargar.</div>'; return; }
+  document.getElementById('claimBadge').textContent = data.length ? '(' + data.length + ')' : '';
+  if (!data.length) { el.innerHTML = '<div class="loading">No hay solicitudes pendientes.</div>'; return; }
+  const ids = [...new Set(data.map(c => c.profile_id))], bids = [...new Set(data.map(c => c.business_id))];
+  const [{ data: profs }, { data: biz }] = await Promise.all([
+    supabase.from('profiles').select('id,nombre,apellido,whatsapp,email').in('id', ids),
+    supabase.from('businesses').select('id,nombre,categoria').in('id', bids)]);
+  el.innerHTML = data.map(c => {
+    const p = (profs || []).find(x => x.id === c.profile_id) || {}, b = (biz || []).find(x => x.id === c.business_id) || {};
+    return `<div class="row-card" style="padding:14px;border:1px solid var(--border);border-radius:12px;margin-bottom:10px;background:#fff">
+      <div style="font-weight:700">${escC(b.nombre || 'Negocio')} <span class="row-meta">· ${escC(b.categoria || '')}</span></div>
+      <div class="row-meta">Solicita: ${escC([p.nombre, p.apellido].filter(Boolean).join(' ') || 'Vecino')} · ${escC(p.whatsapp || '')} · ${escC(p.email || '')}</div>
+      <div style="margin:8px 0">“${escC(c.note)}”</div>
+      <button class="tab-btn" style="border:1.5px solid var(--accent)" onclick="resolveClaim('${c.id}', true)">Aprobar</button>
+      <button class="tab-btn" onclick="resolveClaim('${c.id}', false)">Rechazar</button></div>`;
+  }).join('');
+}
+window.resolveClaim = async function(id, ok) {
+  if (!confirm(ok ? '¿Aprobar? Esta persona será la dueña del negocio.' : '¿Rechazar esta solicitud?')) return;
+  const { data, error } = await supabase.rpc('resolve_business_claim', { p_claim_id: id, p_approve: ok });
+  if (error || !data) alert('No se pudo completar (quizás ya tiene dueño).');
+  loadClaims(); loadBusinesses();
+};
 
 // ================= NEGOCIOS =================
 async function loadBusinesses() {

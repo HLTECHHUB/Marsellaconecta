@@ -34,16 +34,22 @@ Deno.serve(async (req) => {
     const { data: owner } = staffProfile ? await db.from('profiles').select('auth_user_id').eq('id', staffProfile).maybeSingle() : { data: null };
     const { data: cust } = await db.from('profiles').select('auth_user_id').eq('id', order.customer_profile_id).maybeSingle();
 
+    // Business without an owner yet: its requests are handled by the admins.
+    const unowned = !staffProfile;
+    const { data: isAdminUser } = await asUser.rpc('is_admin');
+    const adminIds: string[] = unowned ? ((await db.from('admins').select('id')).data || []).map((a: any) => a.id) : [];
+    const staffTargets = unowned ? adminIds : (owner?.auth_user_id ? [owner.auth_user_id] : []);
+    let staffTargetsUsed = false;
     let target: string | null | undefined, payload: Record<string, string>;
     const count = Array.isArray(order.items) ? order.items.reduce((s: number, i: any) => s + (Number(i.qty) || 0), 0) : 0;
     if (event === 'message') {
-      const fromCust = cust?.auth_user_id === uid, fromOwner = owner?.auth_user_id === uid;
+      const fromCust = cust?.auth_user_id === uid, fromOwner = owner?.auth_user_id === uid || (unowned && isAdminUser === true);
       if (!fromCust && !fromOwner) return json({ error: 'No permitido' }, 403);
       const { data: last } = await db.from('order_messages').select('body,created_at').eq('order_id', order.id).eq('sender_auth_id', uid).order('created_at', { ascending: false }).limit(2);
       if (!last || !last.length) return json({ notified: 0, reason: 'sin mensaje' });
       // Don't spam: skip the push if the same person already wrote within the last 45 seconds.
       if (last.length > 1 && new Date(last[0].created_at).getTime() - new Date(last[1].created_at).getTime() < 45000) return json({ notified: 0, skipped: true });
-      target = fromCust ? owner?.auth_user_id : cust?.auth_user_id;
+      target = fromCust ? undefined : cust?.auth_user_id; if (fromCust) staffTargetsUsed = true;
       const who = fromCust ? (order.customer_name || 'Un vecino') : (biz?.nombre || 'El negocio');
       payload = { title: '💬 ' + who, body: String(last[0].body).slice(0, 100), url: fromCust ? SITE + 'pages/pedidos.html?order=' + order.id : SITE + '?pedido=' + order.id + '&chat=1', tag: 'chat-' + order.id };
     } else if (event === 'modify') {
@@ -58,8 +64,9 @@ Deno.serve(async (req) => {
         : { title: 'Pedido cancelado', body: `${order.customer_name || 'El vecino'} canceló el pedido tras los cambios.`, url: SITE + 'pages/pedidos.html', tag: 'order-' + order.id };
     } else if (event === 'new') {
       if (cust?.auth_user_id !== uid || order.status !== 'pendiente') return json({ error: 'No permitido' }, 403);
-      target = owner?.auth_user_id;
-      payload = { title: '🛒 Nuevo pedido para ti', body: `${order.customer_name || 'Un vecino'} pidió ${count} producto(s) por ${money(order.total)}. Toca para aceptar o rechazar.`, url: SITE + 'pages/pedidos.html', tag: 'order-' + order.id };
+      staffTargetsUsed = true;
+      const isService = Array.isArray(order.items) && order.items.some((i: any) => i.service);
+      payload = { title: isService ? '🙋 Nueva solicitud de servicio' : '🛒 Nuevo pedido para ti', body: isService ? `${order.customer_name || 'Un vecino'} pide un servicio de ${biz?.nombre || 'tu negocio'}. Toca para responder.` : `${order.customer_name || 'Un vecino'} pidió ${count} producto(s) por ${money(order.total)}. Toca para aceptar o rechazar.`, url: SITE + 'pages/pedidos.html', tag: 'order-' + order.id };
     } else {
       const { data: isAdmin } = await asUser.rpc('is_admin');
       if ((owner?.auth_user_id !== uid && isAdmin !== true) || order.status === 'pendiente') return json({ error: 'No permitido' }, 403);
@@ -68,13 +75,14 @@ Deno.serve(async (req) => {
         ? { title: '✅ ¡Tu pedido fue aceptado!', body: `${biz?.nombre || 'El negocio'} aceptó tu pedido. Toca para enviarlo por WhatsApp.`, url: SITE + '?pedido=' + order.id, tag: 'order-' + order.id }
         : { title: 'Pedido no disponible', body: `${biz?.nombre || 'El negocio'} no tiene disponible tu pedido por ahora.`, url: SITE + '?pedido=' + order.id, tag: 'order-' + order.id };
     }
-    if (!target) return json({ notified: 0, devices: 0, reason: 'El destinatario no tiene cuenta vinculada' });
+    const targets: string[] = staffTargetsUsed ? staffTargets : (target ? [target] : []);
+    if (!targets.length) return json({ notified: 0, devices: 0, reason: 'El destinatario no tiene cuenta vinculada' });
 
     const pub = Deno.env.get('VAPID_PUBLIC_KEY'), priv = Deno.env.get('VAPID_PRIVATE_KEY');
     if (!pub || !priv) return json({ error: 'Faltan las llaves VAPID' }, 500);
     webpush.setVapidDetails(Deno.env.get('VAPID_SUBJECT') || 'mailto:info@hl-techhub.com', pub, priv);
 
-    const { data: subs } = await db.from('push_subscriptions').select('id,endpoint,p256dh,auth').eq('profile_id', target);
+    const { data: subs } = await db.from('push_subscriptions').select('id,endpoint,p256dh,auth').in('profile_id', targets);
     let sent = 0; const dead: string[] = [];
     await Promise.all((subs || []).map(async (s) => {
       try { await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(payload)); sent++; }
