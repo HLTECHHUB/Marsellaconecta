@@ -93,7 +93,7 @@ async function boot() {
     : (ids && ids.length) ? await supabase.from('businesses').select('id,nombre,response_minutes,owner_profile_id').in('id', ids) : { data: [] };
   myBiz = (mine || []).filter((b) => me && b.owner_profile_id === me.id); // only owners can change the response time
   (mine || []).forEach((b) => { bizNames[b.id] = b.nombre; });
-  document.getElementById('who').textContent = (mine || []).length ? 'Negocio(s): ' + mine.map((b) => b.nombre).join(', ') : 'Tu cuenta aún no tiene un negocio asignado.';
+  document.getElementById('who').textContent = (mine || []).length > 5 ? 'Atiendes ' + mine.length + ' negocios (los que aún no tienen dueño).' : (mine || []).length ? 'Negocio(s): ' + mine.map((b) => b.nombre).join(', ') : 'Tu cuenta aún no tiene un negocio asignado.';
   renderSla(); await renderPush(); await loadOrders();
   clearInterval(window._poll); window._poll = setInterval(loadOrders, 20000);
 }
