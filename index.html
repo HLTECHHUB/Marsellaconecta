@@ -1219,6 +1219,7 @@ window.requestService = async function(id) {
   if (error) return alert(error.message || 'No se pudo enviar la solicitud.');
   supabase.functions.invoke('order-push', { body: { order_id: orderId, event: 'new' } }).catch(() => {});
   alert('✅ Solicitud enviada. Responderán por el chat de tu pedido (menú: Mis pedidos).');
+  if (pushSupported && !(isIOS && !isStandalone()) && Notification.permission === 'default' && confirm('¿Quieres que te avisemos aquí cuando respondan?')) { await window.togglePush(); }
 };
 
 window.claimBiz = async function(id) {
@@ -1230,6 +1231,7 @@ window.claimBiz = async function(id) {
   if (error) return alert('No se pudo enviar la solicitud. Intenta de nuevo.');
   if (data === 'enviado') supabase.functions.invoke('claim-push', { body: { business_id: id } }).catch(() => {});
   alert(data === 'enviado' ? 'Solicitud enviada. Revisaremos y te avisaremos cuando el negocio sea tuyo.' : 'Este negocio ya tiene dueño.');
+  if (data === 'enviado' && pushSupported && !(isIOS && !isStandalone()) && Notification.permission === 'default' && confirm('¿Quieres que te avisemos aquí cuando revisemos tu solicitud?')) { await window.togglePush(); }
 };
 
 window.shareBiz = function(name, tel) {
